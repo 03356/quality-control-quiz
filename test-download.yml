@@ -1,1 +1,55 @@
+name: 測試官方題庫下載
 
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 設定 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安裝 requests
+        run: pip install requests
+
+      - name: 測試土建與機電下載
+        run: |
+          python - <<'PY'
+          import requests
+          from urllib.parse import urlencode
+
+          api = "https://pcic.pcc.gov.tw/pwc-web/api/service/qua-qtrain-open-exam/download"
+
+          for subject in ["土建", "機電"]:
+              params = {
+                  "choose": subject,
+                  "qtClassName": f"公共工程品質管理訓練班({subject}) 【115年1月起適用】",
+                  "fileType": "xlsx"
+              }
+
+              try:
+                  r = requests.get(
+                      api,
+                      params=params,
+                      timeout=60,
+                      headers={"User-Agent": "Mozilla/5.0"}
+                  )
+
+                  print(f"{subject} HTTP狀態：{r.status_code}")
+                  print(f"檔案大小：{len(r.content)} bytes")
+
+                  if r.status_code == 200 and r.content[:2] == b"PK":
+                      print(f"{subject}：Excel下載成功")
+                  else:
+                      print(f"{subject}：下載失敗")
+
+              except Exception as e:
+                  print(f"{subject}：發生錯誤：{e}")
+          PY
