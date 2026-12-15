@@ -20,44 +20,15 @@ jobs:
 
     steps:
       - name: 顯示執行環境
-        shell: pwsh
+        shell: bash
         run: |
-          Write-Host "作業系統：${{ matrix.os }}"
+          echo "OS: ${{ matrix.os }}"
 
       - name: 測試工程會 HTTPS 連線
-        shell: pwsh
+        shell: bash
         run: |
-          $hostName = "pcic.pcc.gov.tw"
-
-          Write-Host "測試目標：$hostName"
-
-          try {
-            $dns = [System.Net.Dns\]::GetHostAddresses($hostName)
-            $dns | ForEach-Object {
-              Write-Host "DNS IP：$($_.IPAddressToString)"
-            }
-          }
-          catch {
-            Write-Host "DNS 查詢失敗：$($_.Exception.Message)"
-          }
-
-          $client = [System.Net.Sockets.TcpClient\]::new()
-
-          try {
-            $task = $client.ConnectAsync($hostName, 443)
-
-            if ($task.Wait(15000)) {
-              $task.GetAwaiter().GetResult()
-              Write-Host "TCP 443：連線成功"
-            }
-            else {
-              Write-Host "TCP 443：連線逾時"
-            }
-          }
-          catch {
-            Write-Host "TCP 443：連線失敗"
-            Write-Host $_.Exception.Message
-          }
-          finally {
-            $client.Dispose()
-          }
+          curl -v -I \
+            --connect-timeout 15 \
+            --max-time 25 \
+            https://pcic.pcc.gov.tw/ \
+            2>&1 || true
