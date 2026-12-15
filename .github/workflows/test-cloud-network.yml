@@ -1,0 +1,63 @@
+name: 測試不同雲端環境連線
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  network-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: 顯示執行環境
+        shell: pwsh
+        run: |
+          Write-Host "作業系統：${{ matrix.os }}"
+
+      - name: 測試工程會 HTTPS 連線
+        shell: pwsh
+        run: |
+          $hostName = "pcic.pcc.gov.tw"
+
+          Write-Host "測試目標：$hostName"
+
+          try {
+            $dns = [System.Net.Dns\]::GetHostAddresses($hostName)
+            $dns | ForEach-Object {
+              Write-Host "DNS IP：$($_.IPAddressToString)"
+            }
+          }
+          catch {
+            Write-Host "DNS 查詢失敗：$($_.Exception.Message)"
+          }
+
+          $client = [System.Net.Sockets.TcpClient\]::new()
+
+          try {
+            $task = $client.ConnectAsync($hostName, 443)
+
+            if ($task.Wait(15000)) {
+              $task.GetAwaiter().GetResult()
+              Write-Host "TCP 443：連線成功"
+            }
+            else {
+              Write-Host "TCP 443：連線逾時"
+            }
+          }
+          catch {
+            Write-Host "TCP 443：連線失敗"
+            Write-Host $_.Exception.Message
+          }
+          finally {
+            $client.Dispose()
+          }
