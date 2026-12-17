@@ -1,0 +1,50 @@
+name: 每日更新土建品管題庫
+
+on:
+  schedule:
+    - cron: "0 19 * * *" # UTC 19:00 = 臺灣時間每日 03:00（隔日）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-civil-question-bank
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 取得網站檔案
+        uses: actions/checkout@v4
+
+      - name: 設定 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: 安裝必要套件
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 更新官方題庫
+        env:
+          # 若未設定 Repository Variable，Python 會使用程式內建的官方預設網址。
+          QUESTION_SOURCE_URL: ${{ vars.QUESTION_SOURCE_URL }}
+        run: python update_questions.py
+
+      - name: 儲存更新結果
+        run: |
+          if git diff --quiet -- index.html; then
+            echo "題庫內容沒有變動，不需要 commit。"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Update official civil question bank"
+          git push
